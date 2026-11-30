@@ -31,7 +31,7 @@ public class ScanService {
 		this.scanRepository = scanRepository;
 		this.objectMapper = objectMapper;
 	}
-	public AnalysisResponse createScan(String url) {
+	public ScanDetailResponse createScan(String url) {
 		AnalysisResponse response = analysisClient.scan(url);
 
 		if (response.getResults() != null && "completed".equals(response.getStatus())){
@@ -44,13 +44,20 @@ public class ScanService {
 				scan.setScannedAt(Instant.now());
 				scan.setResultsJson(resultsJson);
 
-				scanRepository.save(scan);
+				Scan savedScan = scanRepository.save(scan);
+
+				return new ScanDetailResponse(
+					savedScan.getId(),
+					savedScan.getUrl(),
+					savedScan.getScannedAt(),
+					response
+				);
 			} catch (JacksonException exception) {
 				throw new IllegalStateException("Failed to store scan results", exception);
 			}
 		}
 
-		return response;
+		throw new IllegalStateException("Scan did not complete successfully");
 	}
 
 	public List<ScanHistoryResponse> getScanHistory() {

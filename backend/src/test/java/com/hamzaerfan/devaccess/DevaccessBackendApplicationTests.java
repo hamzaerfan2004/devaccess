@@ -39,11 +39,14 @@ class DevaccessBackendApplicationTests {
                     .content(requestBody)
         )
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.status").value("completed"))
-            .andExpect(jsonPath("$.error").value(nullValue()))
-            .andExpect(jsonPath("$.results.passes").isArray())
-            .andExpect(jsonPath("$.results.violations").isArray())
-            .andExpect(jsonPath("$.results.incomplete").isArray());
+            .andExpect(jsonPath("$.id").isNumber())
+            .andExpect(jsonPath("$.url").value("https://example.com"))
+            .andExpect(jsonPath("$.scannedAt").exists())
+            .andExpect(jsonPath("$.scanResults.status").value("completed"))
+            .andExpect(jsonPath("$.scanResults.error").value(nullValue()))
+            .andExpect(jsonPath("$.scanResults.results.passes").isArray())
+            .andExpect(jsonPath("$.scanResults.results.violations").isArray())
+            .andExpect(jsonPath("$.scanResults.results.incomplete").isArray());
     }
 
     @Test

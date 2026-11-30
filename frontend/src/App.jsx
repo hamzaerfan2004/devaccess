@@ -7,10 +7,12 @@ function App() {
   const [scanHistory, setScanHistory] = useState([])
   const [historyStatus, setHistoryStatus] = useState('idle')
   const [scanResults, setScanResults] = useState(null)
+  const [scanId, setScanId] = useState(null)
   const [scannedUrl, setScannedUrl] = useState('')
   const [scanStatus, setScanStatus] = useState('idle')
   const [errorMessage, setErrorMessage] = useState('')
   const [severityFilter, setSeverityFilter] = useState('all')
+  const [explanations, setExplanations] = useState({})
   const totalAffectedElements = scanResults
     ? scanResults.violations.reduce(
       (total, finding) => total + finding.nodes.length,
@@ -55,6 +57,7 @@ function App() {
 
     const data = await response.json()
 
+    setScanId(data.id)
     setScanResults(data.scanResults.results)
     setScannedUrl(data.url)
     setSeverityFilter('all')
@@ -72,6 +75,7 @@ function App() {
     setScanStatus('scanning')
     setErrorMessage('')
     setScanResults(null)
+    setScanId(null)
 
   try {
     const response = await fetch('http://localhost:8080/api/scans', {
@@ -84,15 +88,15 @@ function App() {
 
     const data = await response.json()
 
-    if (!response.ok || data.status !== 'completed') {
-      throw new Error(data.error || 'Scan failed')
+    if (!response.ok || data.scanResults?.status !== 'completed') {
+      throw new Error(data.scanResults?.error || 'Scan failed')
     }
 
-    setScanResults(data.results)
-    setScannedUrl(urlToScan)
+    setScanId(data.id)
+    setScanResults(data.scanResults.results)
+    setScannedUrl(data.url)
     setScanStatus('completed')
 
-    console.log('Scan response:', data)
   } catch (error) {
     console.error('Scan request failed:', error)
     setErrorMessage(
@@ -103,6 +107,46 @@ function App() {
     setScanStatus('failed')
   }
 }
+
+  async function handleExplainFinding(ruleId, nodeIndex) {
+    const key = `${ruleId}-${nodeIndex}`
+    setExplanations((previous) => ({
+      ...previous,
+      [key]: { status: `loading`, text: '' },
+    }))
+
+    try {
+      const response = await fetch(
+        `http://localhost:8080/api/scans/${scanId}/findings/explanation`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            ruleId,
+            nodeIndex
+          }),
+        }
+      )
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || data.error || 'Unable to generate explanation.')
+      }
+
+      setExplanations((previous) => ({
+        ...previous,
+        [key]: { status: 'success', data},
+      }))
+    } catch (error) {
+      setExplanations((previous) => ({
+        ...previous,
+        [key]: { status: 'failed', text: error.message },
+      }))
+    }
+  }
+
   return (
     <div className="app">
       <header className="header">
@@ -280,6 +324,51 @@ function App() {
 
                         <p><strong>Why it failed:</strong></p>
                         <pre>{node.failureSummary}</pre>
+                        <button
+                          type='button'
+                          onClick={() => handleExplainFinding(finding.ruleId, index)}
+                          disabled={explanations[`${finding.ruleId}-${index}`]?.status === 'loading'}
+                        >
+                          {explanations[`${finding.ruleId}-${index}`]?.status === 'loading'
+                            ? 'Generating explanation...'
+                            : 'Explain this issue'}
+                        </button>
+                        {explanations[`${finding.ruleId}-${index}`]?.status === 'success' && (
+                          <div className="ai-explanation">
+                            <section>
+                              <h4>What is the problem?</h4>
+                              <p>{explanations[`${finding.ruleId}-${index}`].data.problem}</p>
+                            </section>
+
+                            <section>
+                              <h4>Why does it matter?</h4>
+                              <p>{explanations[`${finding.ruleId}-${index}`].data.userImpact}</p>
+                            </section>
+
+                            <section>
+                              <h4>Recommended fix</h4>
+                              <p>{explanations[`${finding.ruleId}-${index}`].data.recommendedFix}</p>
+                            </section>
+
+                            <section>
+                              <h4>Code example</h4>
+                              <pre>
+                                <code>{explanations[`${finding.ruleId}-${index}`].data.code}</code>
+                              </pre>
+                            </section>
+
+                            <section>
+                              <h4>How to verify</h4>
+                              <p>{explanations[`${finding.ruleId}-${index}`].data.verification}</p>
+                            </section>
+                          </div>
+                        )}
+
+                        {explanations[`${finding.ruleId}-${index}`]?.status === 'failed' && (
+                          <p className="error-message">
+                            {explanations[`${finding.ruleId}-${index}`].text}
+                          </p>
+                        )}
                       </div>
                     ))}
                   </details>

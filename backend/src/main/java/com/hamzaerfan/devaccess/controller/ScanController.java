@@ -9,23 +9,27 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
 import com.hamzaerfan.devaccess.dto.ScanDetailResponse;
-import com.hamzaerfan.devaccess.dto.AnalysisResponse;
 import com.hamzaerfan.devaccess.dto.ScanRequest;
 import com.hamzaerfan.devaccess.service.ScanService;
 import com.hamzaerfan.devaccess.dto.ScanHistoryResponse;
+import com.hamzaerfan.devaccess.dto.AIExplanationRequest;
+import com.hamzaerfan.devaccess.dto.AIExplanationResponse;
+import com.hamzaerfan.devaccess.service.AIService;
 import jakarta.validation.Valid;
 
 @RestController
 public class ScanController {
 
 	private final ScanService scanService;
+	private final AIService aiService;
 
-	public ScanController(ScanService scanService) {
+	public ScanController(ScanService scanService, AIService aiService) {
 		this.scanService = scanService;
+		this.aiService = aiService;
 	}
 
 	@PostMapping("/api/scans")
-	public AnalysisResponse createScan(@Valid @RequestBody ScanRequest request) {
+	public ScanDetailResponse createScan(@Valid @RequestBody ScanRequest request) {
 	    return scanService.createScan(request.getUrl());
 	}
 
@@ -37,5 +41,16 @@ public class ScanController {
 	@GetMapping("/api/scans/{id}")
 	public ScanDetailResponse getScanById(@PathVariable Long id) {
 		return scanService.getScanById(id);
+	}
+
+	@PostMapping("/api/scans/{scanId}/findings/explanation")
+	public AIExplanationResponse explainFinding(@PathVariable Long scanId,
+		@Valid @RequestBody AIExplanationRequest request
+	) {
+		return aiService.explainFinding(
+			scanId,
+			request.getRuleId(),
+			request.getNodeIndex()
+		);
 	}
 }
