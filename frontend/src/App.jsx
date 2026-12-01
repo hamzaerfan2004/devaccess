@@ -353,7 +353,7 @@ function App() {
                             <section>
                               <h4>Code example</h4>
                               <pre>
-                                <code>{explanations[`${finding.ruleId}-${index}`].data.code}</code>
+                                <code>{explanations[`${finding.ruleId}-${index}`].data.codeExample}</code>
                               </pre>
                             </section>
 

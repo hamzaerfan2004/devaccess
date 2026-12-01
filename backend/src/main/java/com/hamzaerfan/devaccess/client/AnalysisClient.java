@@ -1,5 +1,6 @@
 package com.hamzaerfan.devaccess.client;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.client.RestClientException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -15,7 +16,9 @@ public class AnalysisClient {
 
     private final RestClient restClient;
 
-    public AnalysisClient(RestClient analysisRestClient){
+    public AnalysisClient(
+        @Qualifier("analysisRestClient") RestClient analysisRestClient
+    ){
         this.restClient = analysisRestClient;
     }
 

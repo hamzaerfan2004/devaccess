@@ -1,14 +1,20 @@
 package com.hamzaerfan.devaccess.ai;
 
 import org.springframework.stereotype.Component;
-
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import com.hamzaerfan.devaccess.dto.AIExplanationResponse;
 import com.hamzaerfan.devaccess.dto.AnalysisNode;
 import com.hamzaerfan.devaccess.dto.AnalysisViolation;
 
-@Component 
+@Component
+@ConditionalOnProperty(
+    prefix = "devaccess.ai",
+    name = "provider",
+    havingValue = "mock",
+    matchIfMissing = true
+)
 public class MockAIProvider implements AIProvider {
-    
+
     @Override
     public AIExplanationResponse generateExplanation(
         AnalysisViolation violation,
@@ -42,7 +48,7 @@ public class MockAIProvider implements AIProvider {
                 + "The exact impact depends on the affected page "
                 + "and how users interact with it.";
         };
-        
+
         String recommendedFix = switch (violation.getRuleId()) {
             case "landmark-one-main" ->
                 "Add one <main> element around the page's primary content. "
@@ -65,7 +71,7 @@ public class MockAIProvider implements AIProvider {
                 + "structure, then apply the appropriate semantic HTML "
                 + "or accessibility fix.";
         };
-        
+
         String codeExample = switch (violation.getRuleId()) {
             case "landmark-one-main" ->
                 "<header>\n"
@@ -118,7 +124,7 @@ public class MockAIProvider implements AIProvider {
                 "Rescan the page to check whether the violation has been "
                 + "resolved. Manually test the affected functionality as well.";
         };
-        
+
         return new AIExplanationResponse(
             problem,
             userImpact,
