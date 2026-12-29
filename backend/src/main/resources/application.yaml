@@ -9,13 +9,26 @@ spring:
     driver-class-name: org.postgresql.Driver
 
   jpa:
+    open-in-view: false
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+    show-sql: false
+
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${GMAIL_USERNAME:}
+    password: ${GMAIL_APP_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
 
 analysis:
   service:
-    base-url: http://localhost:8000
+    base-url: http://127.0.0.1:8000
 
 devaccess:
   ai:
@@ -23,3 +36,9 @@ devaccess:
     gemini:
       api-key: ${GEMINI_API_KEY}
       base-url: https://generativelanguage.googleapis.com
+
+  email:
+    enabled: ${EMAIL_ENABLED:false}
+
+  frontend:
+    base-url: ${FRONTEND_BASE_URL:http://localhost:5173}

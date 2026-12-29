@@ -1,3 +1,4 @@
+import os
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 from url_validator import validate_url
@@ -7,15 +8,33 @@ def scan_url(url):
         browser = None
 
         try:
-            validate_url(url)
+            proxy_url = os.getenv("ANALYSIS_PROXY_URL")
 
-            browser = p.chromium.launch()
+            if not proxy_url:
+                return {
+                    "status": "failed",
+                    "results": None,
+                    "error": "Analysis proxy is not configured"
+                }
+
+            validate_url(url)
+            browser = p.chromium.launch(
+                proxy={"server": proxy_url}
+            )
 
             context = browser.new_context(service_workers="block")
             context.route("**/*", handle_route)
 
             page = context.new_page()
-            page.goto(url, timeout=30000)
+            response = page.goto(url, timeout=30000)
+
+            if response is None or response.status >= 400:
+                status = response.status if response is not None else "unknown"
+                return {
+                    "status": "failed",
+                    "results": None,
+                    "error": f"The target website returned an unsuccessful HTTP response: {status}"
+                }
 
             page.add_script_tag(path="node_modules/axe-core/axe.min.js")
 

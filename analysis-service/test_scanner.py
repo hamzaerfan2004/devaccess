@@ -1,6 +1,5 @@
 import pytest
 from url_validator import is_public_ip, validate_url
-import socket
 from types import SimpleNamespace
 from unittest.mock import patch
 from scanner import handle_route, scan_url
@@ -35,13 +34,6 @@ def test_non_public_ip_addresses_are_blocked(ip_address):
     "https://8.8.8.8"
 ])
 def test_valid_public_urls_are_accepted(url, monkeypatch):
-    monkeypatch.setattr(
-        "url_validator.socket.getaddrinfo",
-        lambda *args, **kwargs: [
-            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))
-        ]
-    )
-
     assert validate_url(url) is True
 
 
@@ -62,43 +54,15 @@ def test_invalid_or_unsafe_urls_are_rejected(url):
     with pytest.raises(ValueError):
         validate_url(url)
 
-def test_domain_resolving_to_private_ip_is_rejected(monkeypatch):
-    monkeypatch.setattr(
-        "url_validator.socket.getaddrinfo",
-        lambda *args, **kwargs: [
-            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("192.168.1.10", 0))
-        ]
-    )
-
+@pytest.mark.parametrize("url", [
+    "http://2130706433",
+    "http://0x7f000001",
+    "http://0177.0.0.1",
+    "http://127.1"
+])
+def test_alternative_loopback_ip_formats_are_rejected(url):
     with pytest.raises(ValueError):
-        validate_url("https://example.com")
-
-
-def test_domain_with_mixed_public_and_private_ips_is_rejected(monkeypatch):
-    monkeypatch.setattr(
-        "url_validator.socket.getaddrinfo",
-        lambda *args, **kwargs: [
-            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0)),
-            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.5", 0))
-        ]
-    )
-
-    with pytest.raises(ValueError):
-        validate_url("https://example.com")
-
-
-def test_domain_with_no_dns_records_is_rejected(monkeypatch):
-    def failed_dns_lookup(*args, **kwargs):
-        raise socket.gaierror("Name or service not known")
-
-    monkeypatch.setattr(
-        "url_validator.socket.getaddrinfo",
-        failed_dns_lookup
-    )
-
-    with pytest.raises(ValueError):
-        validate_url("https://example.com")
-
+        validate_url(url)
 
 class FakeRoute:
     def __init__(self, url):
@@ -138,8 +102,10 @@ def test_unsafe_browser_request_is_blocked(mock_validate_url):
 @patch("scanner.validate_url")
 def test_unsafe_initial_url_is_rejected_before_browser_launch(
     mock_validate_url,
-    mock_sync_playwright
+    mock_sync_playwright,
+    monkeypatch
 ):
+    monkeypatch.setenv("ANALYSIS_PROXY_URL", "http://172.20.0.2:3128")
     mock_validate_url.side_effect = ValueError(
         "Private or reserved IP addresses are not allowed"
     )
@@ -151,3 +117,86 @@ def test_unsafe_initial_url_is_rejected_before_browser_launch(
     assert result["error"] == "Private or reserved IP addresses are not allowed"
 
     mock_sync_playwright.return_value.__enter__.return_value.chromium.launch.assert_not_called()
+
+@patch("scanner.sync_playwright")
+@patch("scanner.validate_url")
+def test_scan_fails_when_proxy_is_not_configured(
+    mock_validate_url,
+    mock_sync_playwright,
+    monkeypatch
+):
+    monkeypatch.delenv("ANALYSIS_PROXY_URL", raising=False)
+
+    mock_validate_url.return_value = True
+
+    result = scan_url("https://example.com")
+
+    assert result["status"] == "failed"
+    assert result["results"] is None
+    assert result["error"] == "Analysis proxy is not configured"
+
+    mock_sync_playwright.return_value.__enter__.return_value.chromium.launch.assert_not_called()
+
+@patch("scanner.sync_playwright")
+@patch("scanner.validate_url")
+def test_scan_uses_configured_proxy(
+    mock_validate_url,
+    mock_sync_playwright,
+    monkeypatch
+):
+    monkeypatch.setenv(
+        "ANALYSIS_PROXY_URL",
+        "http://172.20.0.2:3128"
+    )
+
+    mock_validate_url.return_value = True
+
+    mock_browser = mock_sync_playwright.return_value.__enter__.return_value.chromium.launch.return_value
+
+    mock_page = mock_browser.new_context.return_value.new_page.return_value
+    mock_page.goto.return_value = SimpleNamespace(status=200)
+    mock_page.evaluate.return_value = {"violations": []}
+
+    scan_url("https://example.com")
+
+    mock_sync_playwright.return_value.__enter__.return_value.chromium.launch.assert_called_once_with(
+        proxy={"server": "http://172.20.0.2:3128"}
+    )
+
+@pytest.mark.parametrize("status", [400, 403, 404, 500])
+def test_scan_fails_when_target_returns_http_error(status, monkeypatch):
+    monkeypatch.setenv("ANALYSIS_PROXY_URL", "http://172.20.0.2:3128")
+
+    with patch("scanner.validate_url"), patch("scanner.sync_playwright") as mock_sync_playwright:
+        mock_page = (
+            mock_sync_playwright.return_value.__enter__.return_value
+            .chromium.launch.return_value.new_context.return_value.new_page.return_value
+        )
+        mock_page.goto.return_value = SimpleNamespace(status=status)
+
+        result = scan_url("https://example.com")
+
+        assert result["status"] == "failed"
+        assert result["results"] is None
+        assert str(status) in result["error"]
+        mock_page.add_script_tag.assert_not_called()
+        mock_page.evaluate.assert_not_called()
+
+
+def test_scan_fails_when_navigation_returns_no_response(monkeypatch):
+    monkeypatch.setenv("ANALYSIS_PROXY_URL", "http://172.20.0.2:3128")
+
+    with patch("scanner.validate_url"), patch("scanner.sync_playwright") as mock_sync_playwright:
+        mock_page = (
+            mock_sync_playwright.return_value.__enter__.return_value
+            .chromium.launch.return_value.new_context.return_value.new_page.return_value
+        )
+        mock_page.goto.return_value = None
+
+        result = scan_url("https://example.com")
+
+        assert result["status"] == "failed"
+        assert result["results"] is None
+        assert "unknown" in result["error"]
+        mock_page.add_script_tag.assert_not_called()
+        mock_page.evaluate.assert_not_called()

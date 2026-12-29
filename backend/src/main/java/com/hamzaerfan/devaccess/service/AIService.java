@@ -29,9 +29,10 @@ public class AIService {
     public AIExplanationResponse explainFinding(
         Long scanId,
         String ruleId,
-        int nodeIndex
+        int nodeIndex,
+        String email
     ) {
-        ScanDetailResponse scan = scanService.getScanById(scanId);
+        ScanDetailResponse scan = scanService.getScanById(scanId, email);
 
         AnalysisResponse scanResults = scan.getScanResults();
 

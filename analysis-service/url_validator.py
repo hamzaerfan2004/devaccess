@@ -26,9 +26,10 @@ def validate_url(url):
         if parsed_url.username or parsed_url.password:
             raise ValueError("URLs containing credentials are not allowed")
 
+        # Validate the port, including its permitted range.
         port = parsed_url.port
 
-        hostname = parsed_url.hostname.lower()
+        hostname = parsed_url.hostname.lower().rstrip(".")
 
         if hostname == "localhost" or hostname.endswith(".localhost"):
             raise ValueError("Localhost URLs are not allowed")
@@ -37,36 +38,16 @@ def validate_url(url):
             ip_address(hostname)
             is_ip_address = True
         except ValueError:
-            is_ip_address = False
-
-        if is_ip_address:
-            if not is_public_ip(hostname):
-                raise ValueError(
-                    "Private or reserved IP addresses are not allowed"
-                )
-        else:
-            if port is None:
-                port = 443 if parsed_url.scheme == "https" else 80
-
             try:
-                addresses = socket.getaddrinfo(
-                    hostname,
-                    port,
-                    type=socket.SOCK_STREAM
-                )
-            except OSError as error:
-                raise ValueError("Hostname could not be resolved") from error
+                hostname = socket.inet_ntoa(socket.inet_aton(hostname))
+                is_ip_address = True
+            except OSError:
+                is_ip_address = False
 
-            if not addresses:
-                raise ValueError("Hostname did not resolve to any IP addresses")
-
-            for address in addresses:
-                resolved_ip = address[4][0]
-
-                if not is_public_ip(resolved_ip):
-                    raise ValueError(
-                        "Hostname resolves to a private or reserved IP address"
-                    )
+        if is_ip_address and not is_public_ip(hostname):
+            raise ValueError(
+                "Private or reserved IP addresses are not allowed"
+            )
 
         return True
 

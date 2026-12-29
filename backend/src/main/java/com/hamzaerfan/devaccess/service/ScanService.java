@@ -1,96 +1,116 @@
+
 package com.hamzaerfan.devaccess.service;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import com.hamzaerfan.devaccess.client.AnalysisClient;
 import com.hamzaerfan.devaccess.dto.AnalysisResponse;
-import com.hamzaerfan.devaccess.entity.Scan;
-import com.hamzaerfan.devaccess.repository.ScanRepository;
 import com.hamzaerfan.devaccess.dto.ScanHistoryResponse;
 import com.hamzaerfan.devaccess.dto.ScanDetailResponse;
+import com.hamzaerfan.devaccess.entity.Scan;
+import com.hamzaerfan.devaccess.entity.User;
+import com.hamzaerfan.devaccess.repository.ScanRepository;
+import com.hamzaerfan.devaccess.repository.UserRepository;
 
 @Service
 public class ScanService {
 
-	private final AnalysisClient analysisClient;
-	private final ScanRepository scanRepository;
-	private final ObjectMapper objectMapper;
+    private final AnalysisClient analysisClient;
+    private final ScanRepository scanRepository;
+    private final UserRepository userRepository;
+    private final ObjectMapper objectMapper;
 
-	public ScanService(
-		AnalysisClient analysisClient,
-		ScanRepository scanRepository,
-		ObjectMapper objectMapper
-	){
-		this.analysisClient = analysisClient;
-		this.scanRepository = scanRepository;
-		this.objectMapper = objectMapper;
-	}
-	public ScanDetailResponse createScan(String url) {
-		AnalysisResponse response = analysisClient.scan(url);
+    public ScanService(
+            AnalysisClient analysisClient,
+            ScanRepository scanRepository,
+            UserRepository userRepository,
+            ObjectMapper objectMapper
+    ) {
+        this.analysisClient = analysisClient;
+        this.scanRepository = scanRepository;
+        this.userRepository = userRepository;
+        this.objectMapper = objectMapper;
+    }
 
-		if (response.getResults() != null && "completed".equals(response.getStatus())){
+    private User getAuthenticatedUser(String email) {
+        return userRepository.findByEmail(email)
+                .orElseThrow(() -> new NoSuchElementException("User not found"));
+    }
 
-			try {
-				String resultsJson = objectMapper.writeValueAsString(response);
+    public ScanDetailResponse createScan(String url, String email) {
+        User user = getAuthenticatedUser(email);
 
-				Scan scan = new Scan();
-				scan.setUrl(url);
-				scan.setScannedAt(Instant.now());
-				scan.setResultsJson(resultsJson);
+        AnalysisResponse response = analysisClient.scan(url);
 
-				Scan savedScan = scanRepository.save(scan);
+        if (response.getResults() != null && "completed".equals(response.getStatus())) {
+            try {
+                String resultsJson = objectMapper.writeValueAsString(response);
 
-				return new ScanDetailResponse(
-					savedScan.getId(),
-					savedScan.getUrl(),
-					savedScan.getScannedAt(),
-					response
-				);
-			} catch (JacksonException exception) {
-				throw new IllegalStateException("Failed to store scan results", exception);
-			}
-		}
+                Scan scan = new Scan();
+                scan.setUrl(url);
+                scan.setScannedAt(Instant.now());
+                scan.setResultsJson(resultsJson);
+                scan.setUser(user);
 
-		throw new IllegalStateException("Scan did not complete successfully");
-	}
+                Scan savedScan = scanRepository.save(scan);
 
-	public List<ScanHistoryResponse> getScanHistory() {
-		return scanRepository.findAllByOrderByScannedAtDesc()
-			.stream()
-			.map(scan -> new ScanHistoryResponse(
-				scan.getId(),
-				scan.getUrl(),
-				scan.getScannedAt()
-			))
-			.toList();
-	}
+                return new ScanDetailResponse(
+                        savedScan.getId(),
+                        savedScan.getUrl(),
+                        savedScan.getScannedAt(),
+                        response
+                );
+            } catch (JacksonException exception) {
+                throw new IllegalStateException("Failed to store scan results", exception);
+            }
+        }
 
-	public ScanDetailResponse getScanById(Long id) {
-		Scan scan = scanRepository.findById(id)
-			.orElseThrow(() -> new java.util.NoSuchElementException(
-				"Scan not found with id: " + id
-			));
+        throw new IllegalStateException("Scan did not complete successfully");
+    }
 
-		try {
-			AnalysisResponse scanResults = objectMapper.readValue(
-				scan.getResultsJson(),
-				AnalysisResponse.class
-			);
+    @Transactional(readOnly = true)
+    public List<ScanHistoryResponse> getScanHistory(String email) {
+        User user = getAuthenticatedUser(email);
 
-			return new ScanDetailResponse(
-				scan.getId(),
-				scan.getUrl(),
-				scan.getScannedAt(),
-				scanResults
-			);
-		} catch (JacksonException exception) {
-			throw new IllegalStateException("Failed to retrieve scan results", exception);
-		}
-	}
+        return scanRepository.findAllByUserIdOrderByScannedAtDesc(user.getId())
+                .stream()
+                .map(scan -> new ScanHistoryResponse(
+                        scan.getId(),
+                        scan.getUrl(),
+                        scan.getScannedAt()
+                ))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ScanDetailResponse getScanById(Long id, String email) {
+        User user = getAuthenticatedUser(email);
+
+        Scan scan = scanRepository.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new NoSuchElementException("Scan not found"));
+
+        try {
+            AnalysisResponse scanResults = objectMapper.readValue(
+                    scan.getResultsJson(),
+                    AnalysisResponse.class
+            );
+
+            return new ScanDetailResponse(
+                    scan.getId(),
+                    scan.getUrl(),
+                    scan.getScannedAt(),
+                    scanResults
+            );
+        } catch (JacksonException exception) {
+            throw new IllegalStateException("Failed to retrieve scan results", exception);
+        }
+    }
 }
