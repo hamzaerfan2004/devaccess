@@ -1,4 +1,3 @@
-
 package com.hamzaerfan.devaccess.entity;
 
 import java.time.Instant;
@@ -21,7 +20,7 @@ public class Scan {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 2048)
     private String url;
 
     @Column(nullable = false)
