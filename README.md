@@ -13,7 +13,7 @@ DevAccess is an accessibility-scanning application for developers and software q
 - **Scan history:** Keep and revisit scans associated with the signed-in account.
 - **AI-assisted explanations:** Request an explanation of a finding, its potential user impact, and possible remediation through Google Gemini.
 - **Developer guidance:** Get suggested fixes, code examples, and verification guidance alongside findings.
-- **Account security:** Use server-side authentication, session-based login, CSRF protection, password hashing, and optional email verification.
+- **Account security:** Use server-side authentication, session-based login, CSRF protection, password hashing, and email verification.
 
 The analysis service uses Playwright and Chromium to run [axe-core](https://github.com/dequelabs/axe-core).
 
@@ -82,6 +82,8 @@ The backend reads these environment variables:
 | `GMAIL_APP_PASSWORD` | SMTP app password used for verification email. |
 | `EMAIL_ENABLED` | Enables email delivery when set to `true`; defaults to `false`. |
 | `FRONTEND_BASE_URL` | Base URL used for frontend links in verification email; defaults to `http://localhost:5173`. |
+
+**Important — email verification:** New accounts are not allowed to sign in until their email address is verified. Outgoing email is disabled by default (`EMAIL_ENABLED=false`). To make registration usable outside the development profile, set `EMAIL_ENABLED=true` and configure `GMAIL_USERNAME` and `GMAIL_APP_PASSWORD`. The development profile can log verification links when explicitly activated; do not use the development profile in production.
 
 The default Spring configuration expects PostgreSQL at `localhost:5432`, database `devaccess`, and user `devaccess_user`. The test profile connects to a separate database named `devaccess_test`. Create the database(s) and user locally before running the backend or backend tests.
 
