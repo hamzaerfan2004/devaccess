@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -92,6 +94,30 @@ class EmailVerificationControllerTests {
         }
 
         rawToken = matcher.group(1);
+    }
+
+    @Test
+    void resendEndpointReturnsGenericResponseForExistingUnverifiedAddress() throws Exception {
+        mockMvc.perform(
+                post("/api/auth/resend-verification")
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"" + user.getEmail() + "\"}")
+        )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.message").value("If an unverified account exists for that address, a verification email will be sent."));
+    }
+
+    @Test
+    void resendEndpointReturnsSameGenericResponseForUnknownAddress() throws Exception {
+        mockMvc.perform(
+                post("/api/auth/resend-verification")
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"unknown-" + UUID.randomUUID() + "@example.com\"}")
+        )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.message").value("If an unverified account exists for that address, a verification email will be sent."));
     }
 
     @Test
