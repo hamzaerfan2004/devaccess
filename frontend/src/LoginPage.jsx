@@ -62,7 +62,7 @@ export default function LoginPage() {
     <main className="auth-page">
       <section className="auth-card">
         <h1>Welcome back</h1>
-        <p>Sign in to your DevAccess account.</p>
+        <p>Sign in to your DevAccess account. DevAccess is available only to people aged 18 or older.</p>
 
         <form onSubmit={handleSubmit}>
           <label htmlFor="email">Email address</label>
