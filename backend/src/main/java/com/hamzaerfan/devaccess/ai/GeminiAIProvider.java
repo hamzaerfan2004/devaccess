@@ -80,7 +80,7 @@ public class GeminiAIProvider implements AIProvider {
                     "The AI explanation service returned an invalid response. Please try again.",
                     exception);
         }
-        if (!hasUsableCodeExample(explanation.getCodeExample())) {
+        if (explanation == null || !hasUsableCodeExample(explanation.getCodeExample())) {
             throw new AIProviderException(
                     "The AI explanation service returned an incomplete response. Please try again.",
                     null);
