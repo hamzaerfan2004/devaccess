@@ -150,35 +150,37 @@ class DevaccessBackendApplicationTests {
     }
 
     @Test
-    void legacyUnder18AgeCategoryCannotSignIn() throws Exception {
-        String email = "legacy-underage-" + java.util.UUID.randomUUID() + "@example.com";
-        User legacyUser = new User();
-        legacyUser.setFullName("Legacy Underage User");
-        legacyUser.setEmail(email);
-        legacyUser.setPasswordHash(passwordEncoder.encode(TEST_PASSWORD));
-        legacyUser.setAgeCategory("16-17");
-        legacyUser.setEmailVerified(true);
-        legacyUser.setEnabled(true);
-        legacyUser.setCreatedAt(Instant.now());
-        legacyUser = userRepository.saveAndFlush(legacyUser);
+    void legacyUnder18AgeCategoriesCannotSignIn() throws Exception {
+        for (String ageCategory : List.of("13-15", "16-17")) {
+            String email = "legacy-underage-" + java.util.UUID.randomUUID() + "@example.com";
+            User legacyUser = new User();
+            legacyUser.setFullName("Legacy Underage User");
+            legacyUser.setEmail(email);
+            legacyUser.setPasswordHash(passwordEncoder.encode(TEST_PASSWORD));
+            legacyUser.setAgeCategory(ageCategory);
+            legacyUser.setEmailVerified(true);
+            legacyUser.setEnabled(true);
+            legacyUser.setCreatedAt(Instant.now());
+            legacyUser = userRepository.saveAndFlush(legacyUser);
 
-        String requestBody = """
-                {
-                    "email": "%s",
-                    "password": "%s"
-                }
-                """.formatted(email, TEST_PASSWORD);
+            String requestBody = """
+                    {
+                        "email": "%s",
+                        "password": "%s"
+                    }
+                    """.formatted(email, TEST_PASSWORD);
 
-        try {
-            mockMvc.perform(
-                    post("/api/auth/login")
-                        .with(csrf())
-                        .contentType("application/json")
-                        .content(requestBody)
-            )
-                .andExpect(status().isUnauthorized());
-        } finally {
-            userRepository.deleteById(legacyUser.getId());
+            try {
+                mockMvc.perform(
+                        post("/api/auth/login")
+                            .with(csrf())
+                            .contentType("application/json")
+                            .content(requestBody)
+                )
+                    .andExpect(status().isUnauthorized());
+            } finally {
+                userRepository.deleteById(legacyUser.getId());
+            }
         }
     }
 
