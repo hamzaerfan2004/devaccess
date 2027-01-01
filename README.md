@@ -15,6 +15,8 @@ DevAccess is an accessibility-scanning application for developers and software q
 - **Developer guidance:** Get suggested fixes, code examples, and verification guidance alongside findings.
 - **Account security:** Use server-side authentication, session-based login, CSRF protection, password hashing, and email verification.
 
+**Age eligibility:** DevAccess is exclusively for people aged 18 or older. Registration checks the date of birth supplied, but does not retain the date of birth; the account stores only an `18+` eligibility category. Legacy accounts recorded as `13-15` or `16-17` cannot sign in under the adult-only policy. Their existing records are not deleted.
+
 The analysis service uses Playwright and Chromium to run [axe-core](https://github.com/dequelabs/axe-core).
 
 ## Project structure
