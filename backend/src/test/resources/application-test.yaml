@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/devaccess_test
+    username: devaccess_user
+    password: ${DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+
+  flyway:
+    enabled: true
+
+analysis:
+  service:
+    base-url: http://127.0.0.1:8000
+
+devaccess:
+  ai:
+    gemini:
+      api-key: test-key

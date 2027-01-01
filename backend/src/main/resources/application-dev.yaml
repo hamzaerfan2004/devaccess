@@ -1,0 +1,7 @@
+devaccess:
+  email-verification:
+    log-link: true
+
+logging:
+  level:
+    org.springframework.security: TRACE

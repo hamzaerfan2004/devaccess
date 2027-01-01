@@ -6,6 +6,7 @@ target/
 .venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
 # Node / React
 node_modules/
@@ -23,3 +24,12 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+/.metadata/
+
+# Local authentication cookies and test artifacts
+**/cookies.txt
+**/second-user-cookies.txt
+analysis-service/test_scanner.py.backup
+*-cookies.txt
+# Obsolete proxy configuration backup
+/analysis-proxy/squid.conf.pre-ipv4-only-backup
