@@ -162,7 +162,7 @@ class GeminiAIProviderTests {
             """;
 
         assertThrows(
-            IllegalStateException.class,
+            AIProviderException.class,
             () -> provider.parseExplanation(json)
         );
     }
