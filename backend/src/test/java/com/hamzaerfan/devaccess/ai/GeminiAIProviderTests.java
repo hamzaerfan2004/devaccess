@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import com.hamzaerfan.devaccess.dto.AIExplanationResponse;
 import com.hamzaerfan.devaccess.dto.GeminiResponse;
+import com.hamzaerfan.devaccess.exception.AIProviderException;
 
 class GeminiAIProviderTests {
 
@@ -58,7 +59,7 @@ class GeminiAIProviderTests {
         );
 
         assertThrows(
-                IllegalStateException.class,
+                AIProviderException.class,
                 () -> provider.extractModelOutputText(null)
         );
     }
@@ -87,12 +88,12 @@ class GeminiAIProviderTests {
         );
 
         assertThrows(
-            IllegalStateException.class,
+            AIProviderException.class,
             () -> provider.validateResponseStatus(response)
         );
 
         assertThrows(
-            IllegalStateException.class,
+            AIProviderException.class,
             () -> provider.validateResponseStatus(null)
         );
     }
@@ -139,7 +140,7 @@ class GeminiAIProviderTests {
             """;
 
         assertThrows(
-            IllegalStateException.class,
+            AIProviderException.class,
             () -> provider.parseExplanation(json)
         );
     }
@@ -173,7 +174,7 @@ class GeminiAIProviderTests {
         );
 
         assertThrows(
-            IllegalStateException.class,
+            AIProviderException.class,
             () -> provider.parseExplanation("{ invalid json }")
         );
     }
@@ -194,11 +195,11 @@ class GeminiAIProviderTests {
                 null
             );
 
-        IllegalStateException result =
+        AIProviderException result =
             provider.handleApiError(geminiException);
 
         assertEquals(
-            "Gemini API request failed with HTTP status 429.",
+            "The AI explanation service is temporarily unavailable. Please try again later.",
             result.getMessage()
         );
         assertEquals(geminiException, result.getCause());
