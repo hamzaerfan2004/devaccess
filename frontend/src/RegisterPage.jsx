@@ -3,9 +3,13 @@ import { Link } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 
 function getLatestEligibleBirthDate() {
-  const date = new Date()
-  date.setFullYear(date.getFullYear() - 13)
-  return date.toISOString().split('T')[0]
+  const today = new Date()
+  const year = today.getFullYear() - 18
+  const month = today.getMonth()
+  const lastDayOfMonth = new Date(year, month + 1, 0).getDate()
+  const day = Math.min(today.getDate(), lastDayOfMonth)
+
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
 export default function RegisterPage() {
@@ -30,7 +34,7 @@ export default function RegisterPage() {
     }
 
     if (dateOfBirth > getLatestEligibleBirthDate()) {
-      setError('You must be at least 13 years old to register.')
+      setError('You must be at least 18 years old to register.')
       return
     }
 
@@ -113,6 +117,7 @@ export default function RegisterPage() {
               max={getLatestEligibleBirthDate()}
               required
             />
+            <small>DevAccess is available only to people aged 18 or older.</small>
 
             {error && <p role="alert" className="auth-error">{error}</p>}
 
