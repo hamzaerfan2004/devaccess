@@ -187,7 +187,8 @@ The Spring Boot API defaults to `http://localhost:8080`.
 | --- | --- | --- |
 | `GET` | `/api/auth/csrf` | Initialise CSRF protection |
 | `POST` | `/api/auth/register` | Register an account |
-| `POST` | `/api/auth/login` | Sign in |\n| `POST` | `/api/auth/resend-verification` | Request a fresh verification email for an unverified account |
+| `POST` | `/api/auth/login` | Sign in |
+| `POST` | `/api/auth/resend-verification` | Request a fresh verification email for an unverified account |
 | `GET` | `/api/auth/me` | Get the current account |
 | `POST` | `/api/auth/verify-email?token=…` | Verify an email address |
 | `POST` | `/api/auth/logout` | Sign out |
