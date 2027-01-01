@@ -706,6 +706,10 @@ function ScannerPage() {
                             development agencies, freelancers, and businesses that want
                             to better understand accessibility issues in their websites.
                           </p>
+                          <p>
+                            DevAccess is intended exclusively for adults aged 18 or older.
+                            You must meet this age requirement to create or use an account.
+                          </p>
                       </div>
 
                       <div className="about-section">
@@ -756,6 +760,11 @@ function ScannerPage() {
                           accessibility analysis. We process information associated
                           with the scan, including accessibility findings, affected
                           HTML snippets, element selectors, and scan timestamps.
+                        </p>                        <p>
+                          DevAccess is available only to people aged 18 or older. During
+                          registration, your date of birth is used to check this requirement.
+                          The date of birth is not saved in your account record; the account
+                          stores an 18+ eligibility category.
                         </p>
                       </div>
 
