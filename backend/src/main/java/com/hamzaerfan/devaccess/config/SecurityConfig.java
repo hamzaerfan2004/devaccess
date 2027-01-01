@@ -1,4 +1,3 @@
-
 package com.hamzaerfan.devaccess.config;
 
 import jakarta.servlet.DispatcherType;
@@ -37,9 +36,7 @@ public class SecurityConfig {
     ) {
         CsrfAuthenticationStrategy strategy =
                 new CsrfAuthenticationStrategy(csrfTokenRepository);
-
         strategy.setRequestHandler(csrfTokenRequestHandler);
-
         return strategy;
     }
 
@@ -49,35 +46,21 @@ public class SecurityConfig {
             CookieCsrfTokenRepository csrfTokenRepository,
             CsrfTokenRequestAttributeHandler csrfTokenRequestHandler
     ) throws Exception {
-
         http
             .cors(cors -> {})
             .csrf(csrf -> csrf
                 .csrfTokenRepository(csrfTokenRepository)
-                .csrfTokenRequestHandler(csrfTokenRequestHandler)
-            )
+                .csrfTokenRequestHandler(csrfTokenRequestHandler))
             .exceptionHandling(exceptions -> exceptions
-                .authenticationEntryPoint(
-                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)
-                )
-            )
+                .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/auth/register",
-                    "/api/auth/login"
-                ).permitAll()
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/api/auth/csrf"
-                ).permitAll()
-                .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/auth/verify-email"
-                ).permitAll()
-                .anyRequest().authenticated()
-            )
+                .requestMatchers(HttpMethod.POST,
+                    "/api/auth/register", "/api/auth/login",
+                    "/api/auth/resend-verification").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/verify-email").permitAll()
+                .anyRequest().authenticated())
             .formLogin(form -> form.disable())
             .httpBasic(basic -> basic.disable())
             .logout(logout -> logout
@@ -86,13 +69,9 @@ public class SecurityConfig {
                 .clearAuthentication(true)
                 .deleteCookies("JSESSIONID")
                 .logoutSuccessHandler((request, response, authentication) ->
-                    response.setStatus(204)
-                )
-            )
+                    response.setStatus(204)))
             .sessionManagement(session -> session
-                .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
-            );
-
+                .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED));
         return http.build();
     }
 
