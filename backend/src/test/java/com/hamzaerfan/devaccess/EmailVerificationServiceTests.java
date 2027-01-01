@@ -12,6 +12,8 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.never;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -121,6 +123,46 @@ class EmailVerificationServiceTests {
         assertEquals(user.getId(), storedToken.getUser().getId());
         assertNotEquals(rawToken, storedToken.getTokenHash());
         assertTrue(storedToken.getExpiresAt().isAfter(Instant.now()));
+    }
+
+    @Test
+    void resendCreatesFreshHashedTokenAndSendsEmail() throws Exception {
+        verificationService.resendVerification(user.getEmail());
+
+        ArgumentCaptor<SimpleMailMessage> messageCaptor =
+                ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(messageCaptor.capture());
+        assertArrayEquals(new String[]{user.getEmail()}, messageCaptor.getValue().getTo());
+
+        EmailVerificationToken storedToken =
+                tokenRepository.findByUserId(user.getId()).orElseThrow();
+        assertTrue(storedToken.getExpiresAt().isAfter(Instant.now()));
+        assertEquals(64, storedToken.getTokenHash().length());
+    }
+
+    @Test
+    void resendCooldownPreventsRepeatedEmailSends() {
+        verificationService.resendVerification(user.getEmail());
+        verificationService.resendVerification(user.getEmail());
+
+        verify(mailSender, times(1)).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void resendForUnknownAddressDoesNotSendEmail() {
+        verificationService.resendVerification("unknown-" + UUID.randomUUID() + "@example.com");
+
+        verify(mailSender, never()).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+    }
+
+    @Test
+    void resendForVerifiedAccountDoesNotSendEmail() {
+        user.setEmailVerified(true);
+        userRepository.saveAndFlush(user);
+
+        verificationService.resendVerification(user.getEmail());
+
+        verify(mailSender, never()).send(org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
     }
 
     @Test
