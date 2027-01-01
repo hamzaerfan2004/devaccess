@@ -168,6 +168,18 @@ class GeminiAIProviderTests {
     }
 
     @Test
+    void shouldRejectNullExplanationPayload() {
+        GeminiAIProvider provider = new GeminiAIProvider(
+            null, null, null, null, new ObjectMapper()
+        );
+
+        assertThrows(
+            AIProviderException.class,
+            () -> provider.parseExplanation("null")
+        );
+    }
+
+    @Test
     void shouldRejectInvalidExplanationJson() {
         GeminiAIProvider provider = new GeminiAIProvider(
             null, null, null, null, new ObjectMapper()
