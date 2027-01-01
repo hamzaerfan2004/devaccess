@@ -33,7 +33,11 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .withUsername(user.getEmail())
                 .password(user.getPasswordHash())
                 .authorities("ROLE_USER")
-                .disabled(!user.isEnabled() || !user.isEmailVerified())
+                .disabled(
+                        !user.isEnabled()
+                        || !user.isEmailVerified()
+                        || !"18+".equals(user.getAgeCategory())
+                )
                 .build();
     }
 }
