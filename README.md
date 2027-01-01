@@ -11,7 +11,7 @@ DevAccess is an accessibility-scanning application for developers and software q
 - **Website scanning:** Submit an HTTP or HTTPS URL for a browser-based accessibility scan.
 - **Accessibility findings:** Review structured issues returned by the scanner.
 - **Scan history:** Keep and revisit scans associated with the signed-in account.
-- **AI-assisted explanations:** Request an explanation of a finding, its potential user impact, and possible remediation through Google Gemini.
+- **AI-assisted explanations:** Request an explanation of a finding, its potential user impact, and possible remediation through Google Gemini. When this feature is used, the selected finding metadata and the affected HTML snippet/element target from the scan are sent to Google's Gemini API to generate the explanation. Do not request AI explanations for pages containing sensitive or confidential information unless you are authorised to share that content with the configured AI provider.
 - **Developer guidance:** Get suggested fixes, code examples, and verification guidance alongside findings.
 - **Account security:** Use server-side authentication, session-based login, CSRF protection, password hashing, and email verification.
 
@@ -197,6 +197,12 @@ The Spring Boot API defaults to `http://localhost:8080`.
 | `POST` | `/api/scans/{scanId}/findings/explanation` | Request an AI explanation for a finding |
 
 Protected routes require an authenticated session. The frontend uses cookie credentials and obtains a CSRF token before state-changing requests.
+
+## Data handling and privacy
+
+Scan results, including affected HTML snippets and element selectors returned by axe-core, are stored with the signed-in user's scan record in the configured PostgreSQL database. When a user explicitly requests an AI explanation, DevAccess sends the selected finding's rule details and affected HTML/target data to the Google Gemini API. Configure and review the applicable Google API terms and privacy documentation before enabling this feature for sensitive workloads. Do not submit confidential or personal data to the scanner or AI provider unless you have the necessary rights and approvals. Keep database backups and access controls appropriate for the data collected.
+
+The application also uses the configured SMTP provider to send verification emails when email delivery is enabled. The backend stores a hash of the verification token, rather than the raw token.
 
 ## Accessibility and responsible use
 
