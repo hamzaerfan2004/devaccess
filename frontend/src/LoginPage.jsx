@@ -30,7 +30,7 @@ export default function LoginPage() {
       }
       navigate('/dashboard', { replace: true })
     } catch (err) {
-      setError(err.message || 'Unable to sign in. If your account is not verified, request a new verification email below.')
+      setError(err.message || 'Unable to sign in. Check your details and ensure you meet DevAccess’s 18+ eligibility requirement. If your account is not verified, request a new verification email below.')
     } finally {
       setSubmitting(false)
     }
