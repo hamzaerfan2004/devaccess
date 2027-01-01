@@ -1,0 +1,223 @@
+# DevAccess
+
+**Make web accessibility issues easier to find, understand, and fix.**
+
+DevAccess is an accessibility-scanning application for developers and software quality engineers. It combines an authenticated web application with a browser-based analysis service that runs automated accessibility checks against websites. Its purpose is to turn scan output into findings that developers can investigate, prioritise, and remediate.
+
+> **Important:** Automated scanning is a starting point, not proof of WCAG conformance or legal compliance. Automated tools cannot detect every accessibility barrier. Manual keyboard, screen-reader, visual, and user testing remain necessary.
+
+## What DevAccess does
+
+- **Website scanning:** Submit an HTTP or HTTPS URL for a browser-based accessibility scan.
+- **Accessibility findings:** Review structured issues returned by the scanner.
+- **Scan history:** Keep and revisit scans associated with the signed-in account.
+- **AI-assisted explanations:** Request an explanation of a finding, its potential user impact, and possible remediation through Google Gemini.
+- **Developer guidance:** Get suggested fixes, code examples, and verification guidance alongside findings.
+- **Account security:** Use server-side authentication, session-based login, CSRF protection, password hashing, and optional email verification.
+
+The analysis service uses Playwright and Chromium to run [axe-core](https://github.com/dequelabs/axe-core).
+
+## Project structure
+
+| Directory | Purpose |
+| --- | --- |
+| `frontend/` | React application built with Vite |
+| `backend/` | Java and Spring Boot API, authentication, scan records, and AI explanations |
+| `analysis-service/` | Python and FastAPI service that runs Playwright, Chromium, and axe-core |
+| `analysis-proxy/` | Squid proxy configuration for restricting scanner network access |
+| `compose.integration.yaml` | Isolated integration environment for testing the analysis service and proxy |
+
+## Architecture
+
+1. The React frontend communicates with the Spring Boot backend.
+2. The backend handles authentication and scan records in PostgreSQL, and requests scans from the analysis service.
+3. The analysis service starts a separate worker process. Playwright opens the target in Chromium and runs axe-core.
+4. Browser traffic is configured to use Squid as an outbound proxy rather than allowing unrestricted direct internet access.
+5. The backend stores scan findings and can call Gemini to prepare an explanation for an individual finding.
+
+### Scanner security
+
+The current implementation includes multiple SSRF risk-reduction measures:
+
+- URL validation accepts HTTP and HTTPS, rejects embedded credentials, rejects localhost names, and blocks literal private or reserved IP addresses.
+- Browser requests are checked and browser service workers are disabled.
+- Squid applies destination restrictions intended to prevent access to private, reserved, and cloud metadata destinations.
+- Scan work runs in a separate process with a configurable concurrency limit and execution timeout.
+- The integration Compose setup places the analysis service on an internal network and gives the proxy a separate egress network.
+
+These controls reduce risk; they are not a guarantee against every possible SSRF, DNS, browser, or network edge case. Treat the scanner as security-sensitive infrastructure. Continue testing its network controls and do not expose it directly to untrusted networks.
+
+## Technology stack
+
+- **Frontend:** React, React Router, Vite
+- **Backend:** Java 21, Spring Boot, Spring Security, Spring Data JPA, PostgreSQL, Flyway
+- **Analysis:** Python 3.11, FastAPI, Playwright, Chromium, axe-core
+- **Outbound proxy:** Squid
+- **AI explanations:** Google Gemini API
+
+## Prerequisites
+
+Install the tools for the components you intend to run:
+
+- Git
+- Java 21
+- PostgreSQL 16
+- Node.js 22 (used by the frontend and to install the analysis service's axe-core dependency)
+- Python 3.11
+- Docker Engine and the Docker Compose plugin for the isolated analysis/proxy integration environment
+
+The repository currently provides component-level development and test instructions. It does **not** yet provide a complete one-command deployment of the frontend, backend, database, analysis service, and proxy.
+
+## Configuration
+
+Never commit real passwords, API keys, SMTP app passwords, or other secrets. Supply credentials through environment variables or a local, untracked environment file.
+
+### Backend configuration
+
+The backend reads these environment variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `DB_PASSWORD` | Password for the configured PostgreSQL user; required to run the backend and backend tests. |
+| `GEMINI_API_KEY` | Google Gemini API key for live AI explanations. |
+| `GMAIL_USERNAME` | SMTP account used for verification email. |
+| `GMAIL_APP_PASSWORD` | SMTP app password used for verification email. |
+| `EMAIL_ENABLED` | Enables email delivery when set to `true`; defaults to `false`. |
+| `FRONTEND_BASE_URL` | Base URL used for frontend links in verification email; defaults to `http://localhost:5173`. |
+
+The default Spring configuration expects PostgreSQL at `localhost:5432`, database `devaccess`, and user `devaccess_user`. The test profile connects to a separate database named `devaccess_test`. Create the database(s) and user locally before running the backend or backend tests.
+
+Flyway manages schema migrations. Hibernate is configured to validate the schema rather than create or update it automatically.
+
+Run the backend:
+
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+
+On Windows Git Bash, use `bash ./mvnw spring-boot:run` if needed.
+
+### Frontend
+
+The frontend defaults to the backend API at `http://localhost:8080`. Override it with `VITE_API_BASE_URL` when necessary.
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+The Vite development server runs at `http://localhost:5173`. The backend's current CORS configuration allows that origin; update the backend CORS configuration deliberately when using a different origin.
+
+Useful frontend checks:
+
+```bash
+npm run lint
+npm run build
+```
+
+### Analysis service and proxy
+
+The analysis service requires `ANALYSIS_PROXY_URL`. A scan fails when the proxy is not configured. Do not remove this requirement simply to make local scans work.
+
+The isolated analysis/proxy integration environment can be built and started with:
+
+```bash
+docker compose -f compose.integration.yaml config --quiet
+docker compose -f compose.integration.yaml up -d --build
+```
+
+Run the analysis-service tests inside it:
+
+```bash
+docker compose -f compose.integration.yaml exec -T analysis-service python -m pytest -p no:cacheprovider -q
+```
+
+Stop it with:
+
+```bash
+docker compose -f compose.integration.yaml down
+```
+
+This is a **test harness**, not a complete app deployment. It starts only the analysis service and proxy, and deliberately publishes no ports to the host. The configured Docker subnets must also be available on the machine; adjust the Compose network subnets if they conflict with existing networks.
+
+## Running tests
+
+### Backend
+
+Backend tests use the Spring `test` profile and a separate PostgreSQL database named `devaccess_test`. Set `DB_PASSWORD` in your shell before running the tests. The test profile uses a placeholder Gemini key, so a live Gemini API key is not required.
+
+```bash
+cd backend
+./mvnw -q test
+```
+
+On Windows Git Bash:
+
+```bash
+cd backend
+read -s -p "PostgreSQL test-database password: " DB_PASSWORD
+echo
+export DB_PASSWORD
+bash ./mvnw -q test
+```
+
+### Analysis service
+
+With the integration environment running:
+
+```bash
+docker compose -f compose.integration.yaml exec -T analysis-service python -m pytest -p no:cacheprovider -q
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm ci
+npm run lint
+npm run build
+```
+
+The frontend lint command may report non-blocking warnings; resolve warnings as part of normal maintenance.
+
+## API overview
+
+The Spring Boot API defaults to `http://localhost:8080`.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/auth/csrf` | Initialise CSRF protection |
+| `POST` | `/api/auth/register` | Register an account |
+| `POST` | `/api/auth/login` | Sign in |
+| `GET` | `/api/auth/me` | Get the current account |
+| `POST` | `/api/auth/verify-email?token=…` | Verify an email address |
+| `POST` | `/api/auth/logout` | Sign out |
+| `POST` | `/api/scans` | Create a scan |
+| `GET` | `/api/scans` | List the signed-in user's scan history |
+| `GET` | `/api/scans/{id}` | Get a scan |
+| `POST` | `/api/scans/{scanId}/findings/explanation` | Request an AI explanation for a finding |
+
+Protected routes require an authenticated session. The frontend uses cookie credentials and obtains a CSRF token before state-changing requests.
+
+## Accessibility and responsible use
+
+DevAccess helps identify and explain potential accessibility issues. It does not certify websites. A successful scan only reflects the automated rules evaluated for the page state that was tested; it does not prove that a whole site conforms to WCAG or meets a legal requirement.
+
+Only scan websites you own or are authorised to test. Be considerate of target services and avoid excessive or disruptive traffic.
+
+## Contributing
+
+Bug reports, suggestions, and focused pull requests are welcome.
+
+1. Describe the problem or improvement and its user impact.
+2. Keep changes focused and add or update tests where practical.
+3. Run the relevant backend, analysis-service, and frontend checks.
+4. Never commit secrets, real user data, production credentials, or sensitive target information.
+
+For security vulnerabilities, contact the repository maintainer privately rather than publishing exploit details in a public issue.
+
+## Licence
+
+DevAccess is distributed under the [MIT License](LICENSE). Third-party dependencies and external assets remain subject to their respective licences and terms.
