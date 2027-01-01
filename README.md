@@ -25,7 +25,6 @@ The analysis service uses Playwright and Chromium to run [axe-core](https://gith
 | `backend/` | Java and Spring Boot API, authentication, scan records, and AI explanations |
 | `analysis-service/` | Python and FastAPI service that runs Playwright, Chromium, and axe-core |
 | `analysis-proxy/` | Squid proxy configuration for restricting scanner network access |
-| `compose.integration.yaml` | Isolated integration environment for testing the analysis service and proxy |
 
 ## Architecture
 
@@ -64,7 +63,6 @@ Install the tools for the components you intend to run:
 - PostgreSQL 16
 - Node.js 22 (used by the frontend and to install the analysis service's axe-core dependency)
 - Python 3.11
-- Docker Engine and the Docker Compose plugin for the isolated analysis/proxy integration environment
 
 The repository currently provides component-level development and test instructions. It does **not** yet provide a complete one-command deployment of the frontend, backend, database, analysis service, and proxy.
 
@@ -119,28 +117,24 @@ npm run build
 
 ### Analysis service and proxy
 
-The analysis service requires `ANALYSIS_PROXY_URL`. A scan fails when the proxy is not configured. Do not remove this requirement simply to make local scans work.
+The analysis service requires `ANALYSIS_PROXY_URL`. A scan fails when the proxy is not configured. Do not remove this requirement simply to make local scans work. For a live local scan, configure a controlled proxy and network boundary before starting the service; do not expose the scanner directly to an untrusted network.
 
-The isolated analysis/proxy integration environment can be built and started with:
-
-```bash
-docker compose -f compose.integration.yaml config --quiet
-docker compose -f compose.integration.yaml up -d --build
-```
-
-Run the analysis-service tests inside it:
+Install its Python dependencies and the axe-core package:
 
 ```bash
-docker compose -f compose.integration.yaml exec -T analysis-service python -m pytest -p no:cacheprovider -q
+cd analysis-service
+python -m pip install -r requirements.txt
+npm ci --omit=dev
+python -m playwright install --with-deps chromium
 ```
 
-Stop it with:
+Set `ANALYSIS_PROXY_URL` to the address of your configured proxy before starting the service:
 
 ```bash
-docker compose -f compose.integration.yaml down
+uvicorn main:app --host 127.0.0.1 --port 8000
 ```
 
-This is a **test harness**, not a complete app deployment. It starts only the analysis service and proxy, and deliberately publishes no ports to the host. The configured Docker subnets must also be available on the machine; adjust the Compose network subnets if they conflict with existing networks.
+The scanner is designed to require a proxy. A basic local proxy setting is not, by itself, a substitute for a properly restricted network boundary.
 
 ## Running tests
 
@@ -165,10 +159,11 @@ bash ./mvnw -q test
 
 ### Analysis service
 
-With the integration environment running:
+Run the analysis-service unit tests:
 
 ```bash
-docker compose -f compose.integration.yaml exec -T analysis-service python -m pytest -p no:cacheprovider -q
+cd analysis-service
+python -m pytest -p no:cacheprovider -q
 ```
 
 ### Frontend
