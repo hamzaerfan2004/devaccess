@@ -47,10 +47,10 @@ public class AuthService {
 
         int age = Period.between(dateOfBirth, today).getYears();
 
-        if (age < 13) {
+        if (age < 18) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "You must be at least 13 years old to create an account."
+                    "DevAccess is available only to individuals aged 18 or older."
             );
         }
 
@@ -70,15 +70,7 @@ public class AuthService {
             );
         }
 
-        String ageCategory;
-
-        if (age <= 15) {
-            ageCategory = "13-15";
-        } else if (age <= 17) {
-            ageCategory = "16-17";
-        } else {
-            ageCategory = "18+";
-        }
+        String ageCategory = "18+";
 
         User user = new User();
 
