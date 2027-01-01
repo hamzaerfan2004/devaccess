@@ -42,7 +42,7 @@ The current implementation includes multiple SSRF risk-reduction measures:
 - Browser requests are checked and browser service workers are disabled.
 - Squid applies destination restrictions intended to prevent access to private, reserved, and cloud metadata destinations.
 - Scan work runs in a separate process with a configurable concurrency limit and execution timeout.
-- The integration Compose setup places the analysis service on an internal network and gives the proxy a separate egress network.
+- A separate, local-only integration harness was used to test an internal scanner network and a proxy with controlled egress. Its Compose files are not included in this repository and are not a production deployment configuration.
 
 These controls reduce risk; they are not a guarantee against every possible SSRF, DNS, browser, or network edge case. Treat the scanner as security-sensitive infrastructure. Continue testing its network controls and do not expose it directly to untrusted networks.
 
@@ -83,7 +83,7 @@ The backend reads these environment variables:
 | `EMAIL_ENABLED` | Enables email delivery when set to `true`; defaults to `false`. |
 | `FRONTEND_BASE_URL` | Base URL used for frontend links in verification email; defaults to `http://localhost:5173`. |
 
-**Important — email verification:** New accounts are not allowed to sign in until their email address is verified. Outgoing email is disabled by default (`EMAIL_ENABLED=false`). To make registration usable outside the development profile, set `EMAIL_ENABLED=true` and configure `GMAIL_USERNAME` and `GMAIL_APP_PASSWORD`. The development profile can log verification links when explicitly activated; do not use the development profile in production.
+**Important — email verification:** New accounts are not allowed to sign in until their email address is verified. Outgoing email is disabled by default (`EMAIL_ENABLED=false`). To make registration usable outside the development profile, set `EMAIL_ENABLED=true` and configure `GMAIL_USERNAME` and `GMAIL_APP_PASSWORD`. Users can request a new verification email from the sign-in page; requests use a generic response and a 60-second per-account cooldown. The development profile can log verification links when explicitly activated; do not use the development profile in production.
 
 The default Spring configuration expects PostgreSQL at `localhost:5432`, database `devaccess`, and user `devaccess_user`. The test profile connects to a separate database named `devaccess_test`. Create the database(s) and user locally before running the backend or backend tests.
 
@@ -187,7 +187,7 @@ The Spring Boot API defaults to `http://localhost:8080`.
 | --- | --- | --- |
 | `GET` | `/api/auth/csrf` | Initialise CSRF protection |
 | `POST` | `/api/auth/register` | Register an account |
-| `POST` | `/api/auth/login` | Sign in |
+| `POST` | `/api/auth/login` | Sign in |\n| `POST` | `/api/auth/resend-verification` | Request a fresh verification email for an unverified account |
 | `GET` | `/api/auth/me` | Get the current account |
 | `POST` | `/api/auth/verify-email?token=…` | Verify an email address |
 | `POST` | `/api/auth/logout` | Sign out |
@@ -202,7 +202,7 @@ Protected routes require an authenticated session. The frontend uses cookie cred
 
 Scan results, including affected HTML snippets and element selectors returned by axe-core, are stored with the signed-in user's scan record in the configured PostgreSQL database. When a user explicitly requests an AI explanation, DevAccess sends the selected finding's rule details and affected HTML/target data to the Google Gemini API. Configure and review the applicable Google API terms and privacy documentation before enabling this feature for sensitive workloads. Do not submit confidential or personal data to the scanner or AI provider unless you have the necessary rights and approvals. Keep database backups and access controls appropriate for the data collected.
 
-The application also uses the configured SMTP provider to send verification emails when email delivery is enabled. The backend stores a hash of the verification token, rather than the raw token.
+The application also uses the configured SMTP provider to send verification emails when email delivery is enabled. The backend stores a hash of the verification token, rather than the raw token. Verification links expire after 30 minutes. The resend endpoint returns the same response for unknown, verified, and unverified addresses to avoid disclosing account existence; a 60-second cooldown is applied to each account.
 
 ## Accessibility and responsible use
 
