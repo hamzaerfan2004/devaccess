@@ -760,11 +760,14 @@ function ScannerPage() {
                           accessibility analysis. We process information associated
                           with the scan, including accessibility findings, affected
                           HTML snippets, element selectors, and scan timestamps.
-                        </p>                        <p>
+                        </p>
+                        <p>
                           DevAccess is available only to people aged 18 or older. During
                           registration, your date of birth is used to check this requirement.
                           The date of birth is not saved in your account record; the account
-                          stores an 18+ eligibility category.
+                          stores an 18+ eligibility category. This check relies on the date
+                          of birth supplied by the applicant; DevAccess does not currently
+                          use an independent identity or age-verification provider.
                         </p>
                       </div>
 
