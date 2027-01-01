@@ -1,4 +1,3 @@
-
 package com.hamzaerfan.devaccess.controller;
 
 import java.util.Locale;
@@ -27,6 +26,7 @@ import com.hamzaerfan.devaccess.dto.LoginRequest;
 import com.hamzaerfan.devaccess.dto.LoginResponse;
 import com.hamzaerfan.devaccess.dto.RegisterRequest;
 import com.hamzaerfan.devaccess.dto.RegisterResponse;
+import com.hamzaerfan.devaccess.dto.ResendVerificationRequest;
 import com.hamzaerfan.devaccess.entity.User;
 import com.hamzaerfan.devaccess.repository.UserRepository;
 import com.hamzaerfan.devaccess.service.AuthService;
@@ -40,6 +40,9 @@ import jakarta.validation.Valid;
 @RequestMapping("/api/auth")
 public class AuthController {
 
+    private static final String RESEND_MESSAGE =
+            "If an unverified account exists for that address, a verification email will be sent.";
+
     private final AuthService authService;
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
@@ -47,9 +50,8 @@ public class AuthController {
 
     private final SecurityContextRepository securityContextRepository =
             new HttpSessionSecurityContextRepository();
-
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy =
-        new ChangeSessionIdAuthenticationStrategy();
+            new ChangeSessionIdAuthenticationStrategy();
     private final CsrfAuthenticationStrategy csrfAuthenticationStrategy;
 
     public AuthController(
@@ -71,18 +73,21 @@ public class AuthController {
             @Valid @RequestBody RegisterRequest request
     ) {
         RegisterResponse response = authService.register(request);
-
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/csrf")
     public Map<String, String> csrf(CsrfToken csrfToken) {
-        return Map.of(
-                "token", csrfToken.getToken(),
-                "headerName", csrfToken.getHeaderName()
-        );
+        return Map.of("token", csrfToken.getToken(),
+                "headerName", csrfToken.getHeaderName());
+    }
+
+    @PostMapping("/resend-verification")
+    public ResponseEntity<Map<String, String>> resendVerification(
+            @Valid @RequestBody ResendVerificationRequest request
+    ) {
+        emailVerificationService.resendVerification(request.getEmail());
+        return ResponseEntity.ok(Map.of("message", RESEND_MESSAGE));
     }
 
     @PostMapping("/login")
@@ -91,85 +96,44 @@ public class AuthController {
             HttpServletRequest httpRequest,
             HttpServletResponse httpResponse
     ) {
-        String email = request.getEmail()
-                .trim()
-                .toLowerCase(Locale.ROOT);
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(email, request.getPassword()));
 
-        Authentication authentication =
-                authenticationManager.authenticate(
-                        new UsernamePasswordAuthenticationToken(
-                                email,
-                                request.getPassword()
-                        )
-                );
-
-        // Ensure a session exists before rotating its ID.
         httpRequest.getSession(true);
-
         sessionAuthenticationStrategy.onAuthentication(
-                authentication,
-                httpRequest,
-                httpResponse
-        );
-
+                authentication, httpRequest, httpResponse);
         csrfAuthenticationStrategy.onAuthentication(
-                authentication,
-                httpRequest,
-                httpResponse
-        );
+                authentication, httpRequest, httpResponse);
 
-        SecurityContext context =
-                SecurityContextHolder.createEmptyContext();
-
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);
-
-        securityContextRepository.saveContext(
-                context,
-                httpRequest,
-                httpResponse
-        );
+        securityContextRepository.saveContext(context, httpRequest, httpResponse);
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalStateException(
-                        "Authenticated user could not be found."
-                ));
+                        "Authenticated user could not be found."));
 
-        return new LoginResponse(
-                user.getId(),
-                user.getFullName(),
-                user.getEmail(),
-                user.getAgeCategory(),
-                user.isEmailVerified()
-        );
+        return new LoginResponse(user.getId(), user.getFullName(),
+                user.getEmail(), user.getAgeCategory(), user.isEmailVerified());
     }
 
     @GetMapping("/me")
     public LoginResponse getCurrentUser(Authentication authentication) {
-
-        User user = userRepository.findByEmail(
-                authentication.getName()
-        ).orElseThrow(() -> new IllegalStateException(
-                "Authenticated user could not be found."
-        ));
-
-        return new LoginResponse(
-                user.getId(),
-                user.getFullName(),
-                user.getEmail(),
-                user.getAgeCategory(),
-                user.isEmailVerified()
-        );
+        User user = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Authenticated user could not be found."));
+        return new LoginResponse(user.getId(), user.getFullName(),
+                user.getEmail(), user.getAgeCategory(), user.isEmailVerified());
     }
 
     @PostMapping("/verify-email")
     public ResponseEntity<Map<String, String>> verifyEmail(
-        @org.springframework.web.bind.annotation.RequestParam String token
-    ){
+            @org.springframework.web.bind.annotation.RequestParam String token
+    ) {
         emailVerificationService.verifyEmail(token);
-
-        return ResponseEntity.ok(
-                Map.of("message", "Email verified successfully. You can now log in.")
-    );
-}
+        return ResponseEntity.ok(Map.of(
+                "message", "Email verified successfully. You can now log in."));
+    }
 }
