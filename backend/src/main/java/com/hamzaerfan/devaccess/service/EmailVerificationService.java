@@ -73,6 +73,8 @@ public class EmailVerificationService {
         String tokenHash = hashToken(rawToken);
 
         tokenRepository.deleteByUserId(user.getId());
+        // Ensure the previous unique user_id row is deleted before inserting its replacement.
+        tokenRepository.flush();
 
         Instant now = Instant.now();
         EmailVerificationToken verificationToken = new EmailVerificationToken();
