@@ -149,6 +149,26 @@ class EmailVerificationServiceTests {
     }
 
     @Test
+    void resendReplacesAnExistingVerificationTokenAfterCooldown() throws Exception {
+        String previousRawToken = "previous-test-token-" + UUID.randomUUID();
+        saveToken(
+                previousRawToken,
+                Instant.now().plusSeconds(300),
+                Instant.now().minusSeconds(61)
+        );
+        String previousHash = hashToken(previousRawToken);
+
+        verificationService.resendVerification(user.getEmail());
+
+        EmailVerificationToken replacement =
+                tokenRepository.findByUserId(user.getId()).orElseThrow();
+        assertNotEquals(previousHash, replacement.getTokenHash());
+        assertTrue(tokenRepository.findByTokenHash(previousHash).isEmpty());
+        verify(mailSender, times(1)).send(
+                org.mockito.ArgumentMatchers.any(SimpleMailMessage.class));
+    }
+
+    @Test
     void resendForUnknownAddressDoesNotSendEmail() {
         verificationService.resendVerification("unknown-" + UUID.randomUUID() + "@example.com");
 
@@ -227,11 +247,16 @@ class EmailVerificationServiceTests {
 
     private void saveToken(String rawToken, Instant expiresAt)
             throws Exception {
+        saveToken(rawToken, expiresAt, Instant.now());
+    }
+
+    private void saveToken(String rawToken, Instant expiresAt, Instant createdAt)
+            throws Exception {
 
         EmailVerificationToken token = new EmailVerificationToken();
         token.setUser(user);
         token.setTokenHash(hashToken(rawToken));
-        token.setCreatedAt(Instant.now());
+        token.setCreatedAt(createdAt);
         token.setExpiresAt(expiresAt);
 
         tokenRepository.saveAndFlush(token);
