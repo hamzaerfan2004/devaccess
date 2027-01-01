@@ -2,6 +2,7 @@
 package com.hamzaerfan.devaccess;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.hamcrest.Matchers.nullValue;
 
@@ -78,6 +80,7 @@ class DevaccessBackendApplicationTests {
                 });
 
         user.setPasswordHash(passwordEncoder.encode(TEST_PASSWORD));
+        user.setAgeCategory("18+");
         user.setEmailVerified(true);
         user.setEnabled(true);
         userRepository.saveAndFlush(user);
@@ -96,6 +99,88 @@ class DevaccessBackendApplicationTests {
                 .thenReturn(response);
     }
 
+
+    @Test
+    void registrationRejectsUsersUnder18() throws Exception {
+        String email = "underage-" + java.util.UUID.randomUUID() + "@example.com";
+        String dateOfBirth = LocalDate.now().minusYears(17).toString();
+        String requestBody = """
+                {
+                    "fullName": "Underage Test User",
+                    "email": "%s",
+                    "password": "DevAccess-Test-Password-123!",
+                    "dateOfBirth": "%s"
+                }
+                """.formatted(email, dateOfBirth);
+
+        mockMvc.perform(
+                post("/api/auth/register")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(requestBody)
+        )
+            .andExpect(status().isForbidden());
+
+        assertFalse(userRepository.existsByEmail(email));
+    }
+
+    @Test
+    void registrationAcceptsUsersExactly18() throws Exception {
+        String email = "adult-" + java.util.UUID.randomUUID() + "@example.com";
+        String dateOfBirth = LocalDate.now().minusYears(18).toString();
+        String requestBody = """
+                {
+                    "fullName": "Adult Test User",
+                    "email": "%s",
+                    "password": "DevAccess-Test-Password-123!",
+                    "dateOfBirth": "%s"
+                }
+                """.formatted(email, dateOfBirth);
+
+        mockMvc.perform(
+                post("/api/auth/register")
+                    .with(csrf())
+                    .contentType("application/json")
+                    .content(requestBody)
+        )
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.ageCategory").value("18+"));
+
+        org.junit.jupiter.api.Assertions.assertTrue(userRepository.existsByEmail(email));
+    }
+
+    @Test
+    void legacyUnder18AgeCategoryCannotSignIn() throws Exception {
+        String email = "legacy-underage-" + java.util.UUID.randomUUID() + "@example.com";
+        User legacyUser = new User();
+        legacyUser.setFullName("Legacy Underage User");
+        legacyUser.setEmail(email);
+        legacyUser.setPasswordHash(passwordEncoder.encode(TEST_PASSWORD));
+        legacyUser.setAgeCategory("16-17");
+        legacyUser.setEmailVerified(true);
+        legacyUser.setEnabled(true);
+        legacyUser.setCreatedAt(Instant.now());
+        legacyUser = userRepository.saveAndFlush(legacyUser);
+
+        String requestBody = """
+                {
+                    "email": "%s",
+                    "password": "%s"
+                }
+                """.formatted(email, TEST_PASSWORD);
+
+        try {
+            mockMvc.perform(
+                    post("/api/auth/login")
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content(requestBody)
+            )
+                .andExpect(status().isUnauthorized());
+        } finally {
+            userRepository.deleteById(legacyUser.getId());
+        }
+    }
 
     @Test
     void contextLoads() {
