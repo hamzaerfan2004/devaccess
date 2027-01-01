@@ -22,7 +22,6 @@ import com.hamzaerfan.devaccess.entity.User;
 import com.hamzaerfan.devaccess.repository.UserRepository;
 
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -30,7 +29,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import jakarta.servlet.http.Cookie;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -301,19 +299,19 @@ class DevaccessBackendApplicationTests {
     }
 
     @Test
-    void successfulLoginClearsOldCsrfCookieAndAllowsFreshToken() throws Exception {
+    void successfulLoginInvalidatesOldSessionCsrfTokenAndRequiresFreshToken() throws Exception {
 
-        // 1. Obtain the initial CSRF token and cookie.
+        // 1. Obtain a CSRF token and the session that stores it.
         MvcResult csrfResult = mockMvc.perform(
                 get("/api/auth/csrf")
         )
             .andExpect(status().isOk())
             .andReturn();
 
-        Cookie oldCookie =
-                csrfResult.getResponse().getCookie("XSRF-TOKEN");
+        MockHttpSession session =
+                (MockHttpSession) csrfResult.getRequest().getSession(false);
 
-        assertNotNull(oldCookie, "Initial CSRF cookie should exist");
+        assertNotNull(session, "Fetching a CSRF token should create a session");
 
         JsonNode oldTokenResponse =
                 objectMapper.readTree(csrfResult.getResponse().getContentAsString());
@@ -321,7 +319,13 @@ class DevaccessBackendApplicationTests {
         String oldToken = oldTokenResponse.get("token").asText();
         String headerName = oldTokenResponse.get("headerName").asText();
 
-        // 2. Log in using the actual cookie and header.
+        org.junit.jupiter.api.Assertions.assertEquals(
+                "X-CSRF-TOKEN",
+                headerName,
+                "The API should expose the session-backed CSRF header"
+        );
+
+        // 2. Log in with the token from the pre-authentication session.
         String requestBody = """
                 {
                     "email": "devaccess-test@example.com",
@@ -331,7 +335,7 @@ class DevaccessBackendApplicationTests {
 
         MvcResult loginResult = mockMvc.perform(
                 post("/api/auth/login")
-                    .cookie(oldCookie)
+                    .session(session)
                     .header(headerName, oldToken)
                     .contentType("application/json")
                     .content(requestBody)
@@ -339,25 +343,28 @@ class DevaccessBackendApplicationTests {
             .andExpect(status().isOk())
             .andReturn();
 
-        MockHttpSession session =
+        MockHttpSession authenticatedSession =
                 (MockHttpSession) loginResult.getRequest().getSession(false);
 
-        assertNotNull(session, "Login should create an authenticated session");
+        assertNotNull(authenticatedSession, "Successful login should retain an authenticated session");
 
-        // 3. Confirm the old CSRF cookie is cleared.
-        var clearedCookie =
-                loginResult.getResponse().getCookie("XSRF-TOKEN");
+        // 3. The pre-authentication CSRF token must no longer authorise unsafe requests.
+        mockMvc.perform(
+                post("/api/scans")
+                    .session(authenticatedSession)
+                    .header(headerName, oldToken)
+                    .contentType("application/json")
+                    .content("""
+                        {
+                            "url": "https://example.com"
+                        }
+                        """)
+        )
+            .andExpect(status().isForbidden());
 
-        assertNotNull(clearedCookie, "Login should send a cookie-clearing response");
-        org.junit.jupiter.api.Assertions.assertEquals(
-                0,
-                clearedCookie.getMaxAge(),
-                "Old CSRF cookie should be expired"
-        );
-
-        // 4. Obtain a fresh CSRF token after login.
+        // 4. Fetch a fresh token after authentication.
         MvcResult freshCsrfResult = mockMvc.perform(
-                get("/api/auth/csrf").session(session)
+                get("/api/auth/csrf").session(authenticatedSession)
         )
             .andExpect(status().isOk())
             .andReturn();
@@ -367,17 +374,16 @@ class DevaccessBackendApplicationTests {
 
         String freshToken = freshTokenResponse.get("token").asText();
 
-        assertNotEquals(
+        org.junit.jupiter.api.Assertions.assertNotEquals(
                 oldToken,
                 freshToken,
-                "CSRF token should be different after successful login"
+                "CSRF token should be regenerated after successful login"
         );
 
-        // 5. Verify the new token works for an authenticated POST.
+        // 5. The authenticated session can make an unsafe request with the new token.
         mockMvc.perform(
                 post("/api/scans")
-                    .session(session)
-                    .cookie(freshCsrfResult.getResponse().getCookie("XSRF-TOKEN"))
+                    .session(authenticatedSession)
                     .header(headerName, freshToken)
                     .contentType("application/json")
                     .content("""
